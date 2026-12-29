@@ -57,22 +57,30 @@ def api_json(base_url: str, api_key: str, path: str, payload: dict[str, Any] | N
     url = f"{base_url.rstrip('/')}{path}"
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     method = "GET" if payload is None else "POST"
-    req = Request(
-        url,
-        data=data,
-        method=method,
-        headers={
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-        },
-    )
-    try:
-        with urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"HTTP {exc.code} {path}: {body[:400]}") from exc
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        req = Request(
+            url,
+            data=data,
+            method=method,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+            },
+        )
+        try:
+            with urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"HTTP {exc.code} {path}: {body[:400]}") from exc
+        except (OSError, TimeoutError) as exc:
+            last_exc = exc
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+                continue
+    raise RuntimeError(f"network failed after 3 attempts on {path}: {last_exc}") from last_exc
 
 
 def fetch_external_json(url: str) -> dict[str, Any]:
@@ -110,16 +118,16 @@ def parse_reference_prices() -> dict[str, float]:
 
 
 def compute_signal(closes: list[float]) -> int:
-    if len(closes) < 12:
+    if len(closes) < 6:
         return 0
-    fast = sum(closes[-4:]) / 4.0
-    slow = sum(closes[-12:]) / 12.0
+    fast = sum(closes[-3:]) / 3.0
+    slow = sum(closes[-6:]) / 6.0
     if slow <= 0.0:
         return 0
     diff = (fast - slow) / slow
-    if diff > 0.004:
+    if diff > 0.002:
         return 1
-    if diff < -0.004:
+    if diff < -0.002:
         return -1
     return 0
 
