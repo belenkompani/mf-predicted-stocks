@@ -125,9 +125,9 @@ def compute_signal(closes: list[float]) -> int:
     if slow <= 0.0:
         return 0
     diff = (fast - slow) / slow
-    if diff > 0.002:
+    if diff > 0.001:
         return 1
-    if diff < -0.002:
+    if diff < -0.001:
         return -1
     return 0
 
