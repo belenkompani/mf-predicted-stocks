@@ -211,16 +211,19 @@ def run_step(state: BotState) -> None:
         state.seq += 1
         client_order_id = f"mf1.{state.commit8}.{state.seq}"
         if delta_notional > 0.0:
+            buy_qty = delta_notional / price if price > 0 else 0.0
             order_request: dict[str, Any] = {
                 "client_order_id": client_order_id,
                 "symbol": symbol,
                 "asset_class": ASSET_CLASS,
                 "side": "buy",
-                "type": "market",
-                "notional": f"{delta_notional:.2f}",
+                "type": "limit",
+                "qty": f"{buy_qty:.6f}",
+                "limit_price": f"{price:.2f}",
                 "time_in_force": TIME_IN_FORCE,
+                "extended_hours": True,
             }
-            size_desc = f"${order_request['notional']}"
+            size_desc = f"{buy_qty:.4f} @ ${price:.2f}"
         else:
             sell_qty = min(pos.qty, abs(delta_notional) / price)
             if sell_qty <= 0.0:
@@ -230,9 +233,11 @@ def run_step(state: BotState) -> None:
                 "symbol": symbol,
                 "asset_class": ASSET_CLASS,
                 "side": "sell",
-                "type": "market",
+                "type": "limit",
                 "qty": f"{sell_qty:.6f}",
+                "limit_price": f"{price:.2f}",
                 "time_in_force": TIME_IN_FORCE,
+                "extended_hours": True,
             }
             size_desc = order_request["qty"]
 
