@@ -209,7 +209,7 @@ def run_step(state: BotState) -> None:
             continue
 
         state.seq += 1
-        client_order_id = f"mf1.{state.commit8}.{state.seq}"
+        client_order_id = f"mf1.{state.commit8}.{int(time.time())}"
         if delta_notional > 0.0:
             buy_qty = delta_notional / price if price > 0 else 0.0
             order_request: dict[str, Any] = {
